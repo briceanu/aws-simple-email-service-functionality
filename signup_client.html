@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up - MFA App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 10px;
+            box-shadow: 0px 0px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        label {
+            display: block;
+            margin: 10px 0 5px;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="password"],
+        textarea {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .qr-code {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .backup-codes {
+            background: #e8e8e8;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+        }
+
+        .notice {
+            margin-top: 15px;
+            font-style: italic;
+            color: #555;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Sign Up</h1>
+    <form id="signupForm">
+        <label for="username">Username:</label>
+        <input type="text" id="username" name="username" required>
+
+        <label for="email">Email:</label>
+        <input type="email" id="email" name="email" required>
+
+        <label for="password">Password:</label>
+        <input type="password" id="password" name="password" required>
+
+        <label for="confirm_password">Confirm Password:</label>
+        <input type="password" id="confirm_password" name="confirm_password" required>
+
+        <label for="scopes">Scopes (comma-separated, e.g., user,admin):</label>
+        <input type="text" id="scopes" name="scopes" value="user" required>
+
+        <button type="submit">Sign Up</button>
+    </form>
+
+    <div id="result" style="display:none;">
+        <h2>Account Created!</h2>
+        <div class="qr-code">
+            <p>Scan this QR code with your authenticator app:</p>
+            <img id="qrImage" alt="MFA QR Code" />
+        </div>
+        <h3>Backup Codes:</h3>
+        <div class="backup-codes" id="backupCodes"></div>
+        <div class="notice" id="notice"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById('signupForm');
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const username = document.getElementById('username').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const confirm_password = document.getElementById('confirm_password').value;
+            const scopes = document.getElementById('scopes').value.split(',').map(s => s.trim());
+
+            if (password !== confirm_password) {
+                alert("Passwords do not match!");
+                return;
+            }
+
+            try {
+                const response = await fetch('http://localhost:8000/v1/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, email, password, confirm_password, scopes })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    alert("Error: " + error.detail);
+                    return;
+                }
+
+                const data = await response.json();
+
+                // Show results
+                document.getElementById('result').style.display = 'block';
+                document.getElementById('qrImage').src = `data:image/jpg;base64,${data.qr_code}`;
+                document.getElementById('backupCodes').innerHTML = data.backup_codes.join('<br>');
+                document.getElementById('notice').textContent = data.notice;
+
+            } catch (err) {
+                alert("An error occurred: " + err.message);
+            }
+        });
+    </script>
+</body>
+
+</html>
