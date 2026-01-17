@@ -5,6 +5,7 @@ from aws_logic import AwsService
 import os
 from dotenv import load_dotenv
 from botocore.exceptions import ClientError
+from fastapi import HTTPException
 
 load_dotenv()
 
@@ -62,15 +63,10 @@ def upload_image_to_s3_task(self, body: bytes, content_type: str, key: str, buck
         aws_client.upload_file_to_s3(
             body=body, content_type=content_type, key=key, bucket=bucket)
         return "Images uploaded successfully"
-
-    except ClientError as e:
-        error_code = e.response["Error"]["Code"]
-
-        if error_code == "MessageRejected":
-            raise RuntimeError("SES rejected email permanently")
-
-        # ✅ RETRY only transient errors
-        raise self.retry(exc=e, countdown=5)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=5)
 
 
 @celery.task(bind=True, max_retries=4)

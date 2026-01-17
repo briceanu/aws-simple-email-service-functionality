@@ -391,12 +391,17 @@ async def update_user_profile_photo(
         # read the body of the file
         body = await user_photo.read()
         # use celery task to upload image
-        upload_image_to_s3_task.delay(
-            body=body,
-            content_type=content_type,
-            key=user_key,
-            bucket=BUCKET,
-        )
+        try:
+            upload_image_to_s3_task.delay(
+                body=body,
+                content_type=content_type,
+                key=user_key,
+                bucket=BUCKET,
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail=f"{str(e)}"
+            )
         # update the user_photo in DB
         stmt = (
             update(User)
@@ -531,6 +536,10 @@ async def remove_user_profile_img(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="No user profile image found.",
             )
+        # remove image from S3
+        aws_service.remove_s3_image(
+            bucket=BUCKET, key=user.user_photo)
+
         # Remove the user's photo reference from the database (set user_photo column to None)
         remove_photo_stmt = (
             update(User)
@@ -549,11 +558,8 @@ async def remove_user_profile_img(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Could not remove user photo reference from DB for user {user.username}",
             )
-
+        # commit the session
         await async_session.commit()
-        # remove image from S3
-        aws_service.remove_s3_image(
-            bucket=BUCKET, key=user.user_photo)
         return UserRemoveImageSchemaOut(
             success=f"Your profile image was removed."
         )
